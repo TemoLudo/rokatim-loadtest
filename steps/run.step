@@ -1,5 +1,5 @@
 # The load workflow starts when this file changes on main. One stage per change.
-LABEL=T0a_profiles_check_R1_20vu
+LABEL=T0b_profiles_check_R1_20vu
 SCRIPT=workload.js
 PROFILE=R1
 SAVE_S=10

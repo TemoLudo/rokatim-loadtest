@@ -6,9 +6,9 @@ import { sleep } from 'k6';
 import { Trend, Rate, Counter } from 'k6/metrics';
 import { sha256 } from 'k6/crypto';
 
-export const BASE = (__ENV.STAGING_BASE_URL || '').replace(/\/$/, '');
-export const ANON = __ENV.STAGING_ANON_KEY || '';
-const PREFIX = __ENV.LT_PW_PREFIX || '';
+export const BASE = (__ENV.STAGING_BASE_URL || '').replace(/\s/g, '').replace(/\/+$/, '');
+export const ANON = (__ENV.STAGING_ANON_KEY || '').replace(/\s/g, '');
+const PREFIX = (__ENV.LT_PW_PREFIX || '').replace(/\s/g, '');
 if (!BASE || !ANON || !PREFIX) throw new Error('missing target settings (repository secrets)');
 
 export const SEED = __ENV.SEED || 's1';

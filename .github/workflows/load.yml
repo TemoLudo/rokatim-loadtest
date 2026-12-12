@@ -23,7 +23,11 @@ jobs:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
       - name: Guard - Staging target only
         run: |
-          test "$(printf %s "$STAGING_BASE_URL" | sha256sum | cut -d' ' -f1)" = "51332a728daeb1c7e699b1b00fedb6a79b481e3d5198339248d07249f4e22cb2" || { echo "target is not the Staging server"; exit 1; }
+          U=$(printf %s "$STAGING_BASE_URL" | tr -d '[:space:]' | sed -E 's#/+$##')
+          F=$(printf %s "$U" | sha256sum | cut -d' ' -f1)
+          # only the shape of the secrets is printed, never their content
+          echo "address: ${#U} characters (expected 40), fingerprint starts ${F:0:8}; client key: $(printf %s "$STAGING_ANON_KEY" | tr -d '[:space:]' | wc -c) characters (expected 208), parts $(printf %s "$STAGING_ANON_KEY" | tr -cd '.' | wc -c) dots (expected 2); password rule: $(printf %s "$LT_PW_PREFIX" | tr -d '[:space:]' | wc -c) characters (expected 10)"
+          test "$F" = "51332a728daeb1c7e699b1b00fedb6a79b481e3d5198339248d07249f4e22cb2" || { echo "target is not the Staging server"; exit 1; }
           echo "target fingerprint matches Staging"
       - name: Run k6
         id: run
