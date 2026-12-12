@@ -15,6 +15,7 @@ const tRound = new Trend('round_ms', true);
 const who = { practice: new Counter('users_practice'), lesson: new Counter('users_lesson'), exam: new Counter('users_exam'), browse: new Counter('users_browse') };
 
 export const options = {
+  noConnectionReuse: __ENV.NOREUSE === '1',   // diagnostic only: every request opens a new connection, so few connections stay open at once
   stages: stagesFromEnv('30s:10,60s:10'),
   thresholds: {
     'http_req_failed{kind:api}': ['rate<0.005'],
