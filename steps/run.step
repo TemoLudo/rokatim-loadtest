@@ -1,5 +1,5 @@
 # The load workflow starts when this file changes on main. One stage per change.
-LABEL=T4T5a_2020_authenticated_R1_micro
+LABEL=T4T5b_2020_authenticated_R1_micro
 SCRIPT=workload.js
 PROFILE=R1
 SAVE_S=10
