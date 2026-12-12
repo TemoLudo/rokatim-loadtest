@@ -1,11 +1,11 @@
 # The load workflow starts when this file changes on main. One stage per change.
-LABEL=C0b_20users_R1_cache_setting_0
+LABEL=T4T5e_2020_authenticated_R1_small
 SCRIPT=workload.js
 PROFILE=R1
 SAVE_S=10
 ACCOUNTS=lt
-RUNNERS=1
-POOL=20
-USERS=20
-STAGES=20s:20,280s:20,10s:0
+RUNNERS=20
+POOL=101
+USERS=2020
+STAGES=1010s:101,1800s:101,20s:0
 SEED=s1
