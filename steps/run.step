@@ -1,9 +1,11 @@
 # The load workflow starts when this file changes on main. One stage per change.
-LABEL=T2a_signin_steps_1to5_micro
-SCRIPT=signin.js
-ACCOUNTS=ls
-RUNNERS=12
-POOL=125
-RATES=1,2,3,4,5
-HOLD=180
+LABEL=T4T5a_2020_authenticated_R1_micro
+SCRIPT=workload.js
+PROFILE=R1
+SAVE_S=10
+ACCOUNTS=lt
+RUNNERS=20
+POOL=101
+USERS=2020
+STAGES=1010s:101,1800s:101,20s:0
 SEED=s1

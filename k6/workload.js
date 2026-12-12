@@ -18,7 +18,7 @@ export const options = {
   stages: stagesFromEnv('30s:10,60s:10'),
   thresholds: {
     'http_req_failed{kind:api}': ['rate<0.005'],
-    'http_req_duration{kind:api}': ['p(95)<500', 'p(99)<1500'],
+    'http_req_duration{kind:api}': ['p(95)<500', 'p(99)<1500', { threshold: 'p(95)<5000', abortOnFail: true, delayAbortEval: '120s' }],
     http_5xx: [{ threshold: 'rate<0.005', abortOnFail: false }, { threshold: 'rate<0.05', abortOnFail: true, delayAbortEval: '45s' }],
     answers_lost: ['count==0'],
     ...perCallThresholds(),
