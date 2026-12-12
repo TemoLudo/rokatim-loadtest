@@ -41,26 +41,15 @@ jobs:
           echo "label=$L script=${SCRIPT:-workload.js} generators=${RUNNERS:-1} offset=$OFFSET pool=${POOL:-100} profile=${PROFILE:-} save_s=${SAVE_S:-} accounts=${ACCOUNTS:-lt} stages=${STAGES:-} rates=${RATES:-} hold=${HOLD:-} think=${THINK:-} timeout=${TIMEOUT:-30s} start=$(date -u +%FT%TZ)" | tee out/${L}_params.txt
           docker run --rm --ulimit nofile=200000:200000 --network host -v "$PWD/k6:/lt" -w /lt \
             -e STAGING_BASE_URL -e STAGING_ANON_KEY -e LT_PW_PREFIX -e STAGES -e SEED -e THINK -e USERS -e OFFSET -e POOL -e RUNNERS -e PROFILE -e SAVE_S -e ACCOUNTS -e RATES -e HOLD -e TIMEOUT \
-            grafana/k6:1.3.0 run --summary-export=/lt/summary.json ${SCRIPT:-workload.js} > k6.log 2>&1 || echo "k6 exit $?" | tee -a out/${L}_params.txt
-          echo "end=$(date -u +%FT%TZ)" | tee -a out/${L}_params.txt
+            grafana/k6:1.3.0 run --summary-export=/lt/summary.json ${SCRIPT:-workload.js} > k6.log 2>&1 || echo "k6 exit $?" >> out/${L}_params.txt
+          echo "end=$(date -u +%FT%TZ)" >> out/${L}_params.txt
           HOST=$(printf %s "$STAGING_BASE_URL" | sed -E 's#^https?://##')
           sed -n '/THRESHOLDS/,$p' k6.log | grep -v "^running\|^default" | sed "s#$HOST#TARGET#g" > out/${L}_k6_summary.txt
           cp k6/summary.json out/${L}_summary.json 2>/dev/null || true
           grep -E "level=(error|warning)" k6.log | sed "s#$HOST#TARGET#g" | cut -c1-200 | sed -E 's/^time="[^"]*" //' | sort | uniq -c | sort -rn | head -15 > out/${L}_k6_errors.txt || true
-          python3 - out/${L}_summary.json <<'PY' | tee out/${L}_headline.txt
-          import json,sys
-          m=json.load(open(sys.argv[1]))['metrics']
-          g=lambda k,f,d=0:(m.get(k) or {}).get(f,d)
-          api='http_req_duration{kind:api}'
-          print('requests',g('http_reqs','count'),'rate/s',round(g('http_reqs','rate',0),1),'| iterations',g('iterations','count'),'| vus_max',g('vus_max','value') or g('vus_max','max'))
-          print('api ms: p50',round(g(api,'med')),'p95',round(g(api,'p(95)')),'p99',round(g(api,'p(99)')),'max',round(g(api,'max')))
-          print('failed rate(api)',g('http_req_failed{kind:api}','value'),'| 5xx rate',g('http_5xx','value'),'| 4xx',g('http_4xx','count'),'| 429',g('http_429','count'),'| login_failed',g('login_failed','count'),'| answers_lost',g('answers_lost','count'))
-          print('sign-in ms p50',round(g('signin_ms','med')),'p95',round(g('signin_ms','p(95)')),'| sign-in ok',g('signin_ok','value','n/a'),'| refreshes',g('token_refreshes','count'),'| first request with new token ms p50',round(g('first_request_new_token_ms','med') or g('first_api_ms','med')),'p95',round(g('first_request_new_token_ms','p(95)') or g('first_api_ms','p(95)')))
-          PY
-      - name: Keep the result files (address removed) for one day
-        if: always() && steps.run.outputs.used == 'yes'
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
-        with:
-          name: result-g${{ matrix.m }}
-          path: out/
-          retention-days: 1
+          # Results are not shown in this public log. They are packed and encrypted with a key derived from the
+          # repository secrets, printed as text, and archived in the private project repository by the engineer.
+          K=$(printf %s "$(printf %s "$STAGING_ANON_KEY" | tr -d '[:space:]')$(printf %s "$LT_PW_PREFIX" | tr -d '[:space:]')" | sha256sum | cut -d' ' -f1)
+          tar -C out -czf - . | K="$K" openssl enc -aes-256-cbc -pbkdf2 -iter 200000 -salt -pass env:K | base64 -w 3000 > packed.txt
+          echo "RESULT-BEGIN ${L}"; cat packed.txt; echo "RESULT-END ${L}"
+          echo "run finished: $(grep -c . out/${L}_params.txt) parameter lines, result package $(wc -c < packed.txt) characters"
