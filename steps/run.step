@@ -1,11 +1,12 @@
 # The load workflow starts when this file changes on main. One stage per change.
-LABEL=T0c_profiles_check_R1_20vu
+LABEL=T0d_profiles_check_R1_40vu_fresh_accounts
 SCRIPT=workload.js
 PROFILE=R1
 SAVE_S=10
 ACCOUNTS=lt
 RUNNERS=1
 POOL=100
+BASE_OFFSET=1300
 USERS=2020
-STAGES=60s:20,360s:20,10s:0
+STAGES=40s:40,600s:40,5s:0
 SEED=s1

@@ -40,7 +40,7 @@ jobs:
           docker pull -q grafana/k6:1.3.0 >/dev/null; sleep $(( (120 - $(date +%s) % 120) % 120 ))   # all generators start on the same even minute
           echo "label=$L script=${SCRIPT:-workload.js} generators=${RUNNERS:-1} offset=$OFFSET pool=${POOL:-100} profile=${PROFILE:-} save_s=${SAVE_S:-} accounts=${ACCOUNTS:-lt} stages=${STAGES:-} rates=${RATES:-} hold=${HOLD:-} think=${THINK:-} timeout=${TIMEOUT:-30s} start=$(date -u +%FT%TZ)" | tee out/${L}_params.txt
           docker run --rm --ulimit nofile=200000:200000 --network host -v "$PWD/k6:/lt" -w /lt \
-            -e STAGING_BASE_URL -e STAGING_ANON_KEY -e LT_PW_PREFIX -e STAGES -e SEED -e THINK -e USERS -e OFFSET -e POOL -e RUNNERS -e PROFILE -e SAVE_S -e ACCOUNTS -e RATES -e HOLD -e TIMEOUT \
+            -e STAGING_BASE_URL -e STAGING_ANON_KEY -e LT_PW_PREFIX -e STAGES -e SEED -e THINK -e USERS -e OFFSET -e POOL -e RUNNERS -e PROFILE -e SAVE_S -e ACCOUNTS -e RATES -e HOLD -e TIMEOUT -e BASE_OFFSET \
             grafana/k6:1.3.0 run --summary-export=/lt/summary.json ${SCRIPT:-workload.js} > k6.log 2>&1 || echo "k6 exit $?" >> out/${L}_params.txt
           echo "end=$(date -u +%FT%TZ)" >> out/${L}_params.txt
           HOST=$(printf %s "$STAGING_BASE_URL" | sed -E 's#^https?://##')

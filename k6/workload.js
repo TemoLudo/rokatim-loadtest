@@ -4,7 +4,7 @@
 // Assumptions (think times) are stated next to each profile and repeated in the test report.
 import { check, sleep } from 'k6';
 import { Counter, Trend } from 'k6/metrics';
-import { rpc, fn, ensureSession, jitter, stagesFromEnv, perCallThresholds, OFFSET, USERS, s5xx } from './lib.js';
+import { rpc, fn, ensureSession, setRole, stagesFromEnv, perCallThresholds, OFFSET, USERS } from './lib.js';
 
 const PROFILE = __ENV.PROFILE || 'R1';
 const SAVE_S = parseInt(__ENV.SAVE_S || '10');
@@ -81,11 +81,13 @@ function examRound() {
     const s = rpc('start_timed_exam', { p_mode: 'mock' });
     const rows = s.status === 200 ? s.json() : [];
     if (!rows.length) { fellBack.add(1); role = 'practice'; return; }   // exam quota used up for this test account
-    exam = { id: rows[0].attempt_id, qs: rows.map((r) => r.id), i: 0 };
+    // answer with a letter the question really has (the server refuses any other choice)
+    exam = { id: rows[0].attempt_id, i: 0, qs: rows.map((r) => ({ id: r.id, choice: r.options && !Array.isArray(r.options) ? Object.keys(r.options)[0] : 'A' })) };
   }
   for (let n = 0; n < 4 && exam.i < exam.qs.length; n++) {
     if (!wait(45)) return;
-    rpc('submit_exam_answer', { p_attempt_id: exam.id, p_question_id: exam.qs[exam.i++], p_choice: 'A' });
+    const q = exam.qs[exam.i++];
+    rpc('submit_exam_answer', { p_attempt_id: exam.id, p_question_id: q.id, p_choice: q.choice });
   }
   if (exam.i >= exam.qs.length) { rpc('finish_timed_exam', { p_attempt_id: exam.id }); exam = null; }
 }
@@ -135,8 +137,9 @@ function roleFor(i) {   // R1: 55% practice, 25% lesson, 10% exam, 10% browse, f
 export default function () {
   if (!ensureSession(me())) { sleep(20); return; }
   const t0 = Date.now();
-  if (PROFILE === 'S1') { stress(); tRound.add(Date.now() - t0); return; }
+  if (PROFILE === 'S1') { setRole('stress'); stress(); tRound.add(Date.now() - t0); return; }
   if (!role) { role = roleFor(me()); who[role].add(1); }
+  setRole(role);
   if (!opened) { beat(); openApp(); }
   beat();
   if (role === 'practice') practice(); else if (role === 'lesson') lesson(); else if (role === 'exam') examRound(); else browse();

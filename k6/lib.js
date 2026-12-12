@@ -14,7 +14,7 @@ if (!BASE || !ANON || !PREFIX) throw new Error('missing target settings (reposit
 export const SEED = __ENV.SEED || 's1';
 export const KIND = __ENV.ACCOUNTS || 'lt';              // lt = load accounts, ls = sign-in accounts (default password setting)
 export const USERS = parseInt(__ENV.USERS || '2020');
-export const OFFSET = parseInt(__ENV.OFFSET || '0');     // each generator uses its own slice of the test accounts
+export const OFFSET = parseInt(__ENV.OFFSET || '0') + parseInt(__ENV.BASE_OFFSET || '0');     // each generator uses its own slice of the test accounts
 export const TIMEOUT = __ENV.TIMEOUT || '30s';
 
 export const s5xx = new Rate('http_5xx');
@@ -27,12 +27,16 @@ export const tRefresh = new Trend('refresh_ms', true);
 export const tFirst = new Trend('first_request_new_token_ms', true);   // first API request made with a new token
 export const tSecond = new Trend('second_request_new_token_ms', true);
 
+const perRole = Object.fromEntries(['practice', 'lesson', 'exam', 'browse', 'stress'].map((r) => [r, new Counter('requests_' + r)]));
+let roleNow = null;
+export function setRole(r) { roleNow = r; }   // lets the summary show requests per kind of user
 let tok = null, refresh = null, exp = 0, sinceNewToken = 99;   // per virtual user
 export function signedIn() { return !!tok; }
 export function account(i) {
   return { email: `${KIND}-${i}-${SEED}@example.com`, password: sha256(`${PREFIX}-${KIND}-${i}-${SEED}`, 'hex').substring(0, 32), device: `${KIND}-${i}` };
 }
 function track(r) {
+  if (roleNow && perRole[roleNow]) perRole[roleNow].add(1);
   s5xx.add(r.status >= 500 || r.status === 0);
   if (r.status >= 400 && r.status < 500) { c4xx.add(1); if (r.status === 429) c429.add(1); }
   if (sinceNewToken === 0) tFirst.add(r.timings.duration); else if (sinceNewToken === 1) tSecond.add(r.timings.duration);
