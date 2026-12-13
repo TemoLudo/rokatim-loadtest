@@ -1,11 +1,11 @@
 # The load workflow starts when this file changes on main. One stage per change.
-LABEL=V30_40_steps_3000_then_4000_R1_small_pgrst171
+LABEL=W5000_5000_authenticated_R1_large_pgrst171
 SCRIPT=workload.js
 PROFILE=R1
 SAVE_S=10
 ACCOUNTS=lt
 RUNNERS=20
-POOL=200
-USERS=4000
-STAGES=1500s:150,600s:150,500s:200,600s:200,20s:0
+POOL=250
+USERS=5000
+STAGES=2500s:250,1800s:250,20s:0
 SEED=s1
