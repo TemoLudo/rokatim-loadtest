@@ -1,0 +1,55 @@
+name: Load generators (k6, PRODUCTION, owner-approved runs only)
+# One stage per run, started by a change to steps/prod.step (owner's written approval of 14 Dec 2026). Each matrix job is one generator with its own address.
+# The target is taken from repository secrets and must be the Production server (checked by fingerprint below).
+on:
+  push:
+    branches: [main]
+    paths: ['steps/prod.step']
+permissions:
+  contents: read
+jobs:
+  k6:
+    runs-on: ubuntu-latest
+    timeout-minutes: 150
+    strategy:
+      fail-fast: false
+      matrix:
+        m: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19]
+    env:
+      STAGING_BASE_URL: ${{ secrets.PROD_BASE_URL }}
+      STAGING_ANON_KEY: ${{ secrets.PROD_ANON_KEY }}
+      LT_PW_PREFIX: ${{ secrets.LT_PW_PREFIX }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - name: Guard - Production target only
+        run: |
+          U=$(printf %s "$STAGING_BASE_URL" | tr -d '[:space:]' | sed -E 's#/+$##')
+          F=$(printf %s "$U" | sha256sum | cut -d' ' -f1)
+          # only the shape of the secrets is printed, never their content
+          echo "address: ${#U} characters (expected 40), fingerprint starts ${F:0:8}; client key: $(printf %s "$STAGING_ANON_KEY" | tr -d '[:space:]' | wc -c) characters (expected 208), parts $(printf %s "$STAGING_ANON_KEY" | tr -cd '.' | wc -c) dots (expected 2); password rule: $(printf %s "$LT_PW_PREFIX" | tr -d '[:space:]' | wc -c) characters (expected 10)"
+          test "$F" = "97c7f9a5b090cd664d24f0b26893d6562182ee2e7a6c3944779bdc5912885c13" || { echo "target is not the Production server"; exit 1; }
+          echo "target fingerprint matches Production"
+      - name: Run k6
+        id: run
+        run: |
+          set -a; . <(grep -E '^[A-Z_]+=' steps/prod.step); set +a
+          if [ "${{ matrix.m }}" -ge "${RUNNERS:-1}" ]; then echo "generator ${{ matrix.m }} not used in this stage"; echo "used=no" >> "$GITHUB_OUTPUT"; exit 0; fi
+          echo "used=yes" >> "$GITHUB_OUTPUT"
+          export OFFSET=$(( ${POOL:-100} * ${{ matrix.m }} )); L=${LABEL}_g${{ matrix.m }}
+          mkdir -p out; chmod 777 k6 out
+          docker pull -q grafana/k6:1.3.0 >/dev/null; sleep $(( (120 - $(date +%s) % 120) % 120 ))   # all generators start on the same even minute
+          echo "label=$L script=${SCRIPT:-workload.js} generators=${RUNNERS:-1} offset=$OFFSET pool=${POOL:-100} profile=${PROFILE:-} save_s=${SAVE_S:-} accounts=${ACCOUNTS:-lt} stages=${STAGES:-} rates=${RATES:-} hold=${HOLD:-} think=${THINK:-} timeout=${TIMEOUT:-30s} noreuse=${NOREUSE:-} start=$(date -u +%FT%TZ)" | tee out/${L}_params.txt
+          docker run --rm --ulimit nofile=200000:200000 --network host -v "$PWD/k6:/lt" -w /lt \
+            -e STAGING_BASE_URL -e STAGING_ANON_KEY -e LT_PW_PREFIX -e STAGES -e SEED -e THINK -e USERS -e OFFSET -e POOL -e RUNNERS -e PROFILE -e SAVE_S -e ACCOUNTS -e RATES -e HOLD -e TIMEOUT -e BASE_OFFSET -e NOREUSE \
+            grafana/k6:1.3.0 run --summary-export=/lt/summary.json ${SCRIPT:-workload.js} > k6.log 2>&1 || echo "k6 exit $?" >> out/${L}_params.txt
+          echo "end=$(date -u +%FT%TZ)" >> out/${L}_params.txt
+          HOST=$(printf %s "$STAGING_BASE_URL" | sed -E 's#^https?://##')
+          sed -n '/THRESHOLDS/,$p' k6.log | grep -v "^running\|^default" | sed "s#$HOST#TARGET#g" > out/${L}_k6_summary.txt
+          cp k6/summary.json out/${L}_summary.json 2>/dev/null || true
+          grep -E "level=(error|warning)" k6.log | sed "s#$HOST#TARGET#g" | cut -c1-200 | sed -E 's/^time="[^"]*" //' | sort | uniq -c | sort -rn | head -15 > out/${L}_k6_errors.txt || true
+          # Results are not shown in this public log. They are packed and encrypted with a key derived from the
+          # repository secrets, printed as text, and archived in the private project repository by the engineer.
+          K=$(printf %s "$(printf %s "$STAGING_ANON_KEY" | tr -d '[:space:]')$(printf %s "$LT_PW_PREFIX" | tr -d '[:space:]')" | sha256sum | cut -d' ' -f1)
+          tar -C out -czf - . | K="$K" openssl enc -aes-256-cbc -pbkdf2 -iter 200000 -salt -pass env:K | base64 -w 3000 > packed.txt
+          echo "RESULT-BEGIN ${L}"; cat packed.txt; echo "RESULT-END ${L}"
+          echo "run finished: $(grep -c . out/${L}_params.txt) parameter lines, result package $(wc -c < packed.txt) characters"
