@@ -14,6 +14,8 @@ const fellBack = { lesson: new Counter('fallback_lesson_to_practice'), exam: new
 const tRound = new Trend('round_ms', true);
 const who = { practice: new Counter('users_practice'), lesson: new Counter('users_lesson'), exam: new Counter('users_exam'), browse: new Counter('users_browse') };
 
+// question kinds answered with typed text; any other question without stored options (a figure question) is answered with a letter, as the app does
+const SKILL_KINDS = ['reorder', 'wordpos', 'listening', 'dictation', 'summary'];
 export const options = {
   noConnectionReuse: __ENV.NOREUSE === '1',   // diagnostic only: every request opens a new connection, so few connections stay open at once
   stages: stagesFromEnv('30s:10,60s:10'),
@@ -83,7 +85,7 @@ function examRound() {
     const rows = s.status === 200 ? s.json() : [];
     if (!rows.length) { fellBack.exam.add(1); role = 'practice'; return; }   // exam quota used up for this test account
     // answer with a letter the question really has (the server refuses any other choice)
-    exam = { id: rows[0].attempt_id, i: 0, qs: rows.map((r) => ({ id: r.id, choice: r.options && !Array.isArray(r.options) ? Object.keys(r.options)[0] : 'test answer' })) };   // questions without options take typed text
+    exam = { id: rows[0].attempt_id, i: 0, qs: rows.map((r) => ({ id: r.id, choice: r.options && !Array.isArray(r.options) ? Object.keys(r.options)[0] : (SKILL_KINDS.includes(r.kind) ? 'test answer' : 'A') })) };   // questions without options take typed text
   }
   for (let n = 0; n < 4 && exam.i < exam.qs.length; n++) {
     if (!wait(45)) return;
