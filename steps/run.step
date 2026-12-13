@@ -1,5 +1,5 @@
 # The load workflow starts when this file changes on main. One stage per change.
-LABEL=W5000b_5000_authenticated_R1_large_after_rem7_index
+LABEL=W5000s_5000_authenticated_R1_small_after_rem7_index
 SCRIPT=workload.js
 PROFILE=R1
 SAVE_S=10
