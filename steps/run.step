@@ -1,5 +1,5 @@
 # The load workflow starts when this file changes on main. One stage per change.
-LABEL=U17b_2020_authenticated_R1_micro_pgrst171_cache10000_repeat
+LABEL=U17c_2020_authenticated_R1_small_pgrst171_cache10000
 SCRIPT=workload.js
 PROFILE=R1
 SAVE_S=10
