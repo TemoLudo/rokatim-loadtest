@@ -1,0 +1,11 @@
+# The load workflow starts when this file changes on main. One stage per change.
+LABEL=P5000_5000_authenticated_R1_production_large
+SCRIPT=workload.js
+PROFILE=R1
+SAVE_S=10
+ACCOUNTS=lt
+RUNNERS=20
+POOL=250
+USERS=5000
+STAGES=2500s:250,1800s:250,20s:0
+SEED=p1
